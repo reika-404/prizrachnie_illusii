@@ -37,7 +37,6 @@ public class Locate1 {
         }
         public boolean location1(int a, int b) {
             return polygon.contains(a, b);
-
         }
 
 }
