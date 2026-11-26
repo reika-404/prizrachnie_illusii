@@ -171,7 +171,6 @@ public class Nekto extends LocationBase {
         tochka = ImageIO.read(new File("src\\inhren\\tochka.png"));
         hina_2ushi = ImageIO.read(new File("src\\inhren\\hina_2ushi.png"));
 
-        // Добавляем слушатель клавиатуры
         addKeyListener(kl);
     }
 
