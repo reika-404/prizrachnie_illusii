@@ -15,8 +15,8 @@ public class Forest extends LocationBase {
     private final int necto_miny = 500;
 
     private Lin1 lin = new Lin1(900,963-30 );
-    private Locate1 l1 = new Locate1();
-    private Locate2 l2 = new Locate2();
+    private Locate2 l1 = new Locate2(900,500);
+    private Locate2 l2 = new Locate2(900,500);
     Rectangle zone = new Rectangle(898,535,60,109);
     private BufferedImage nekto_2mae,fon3,fon_forest,nekto1_rech1,nekto1_rech2,nekto1_rech3,prinyat,tochka,hina_2ushi;
     private int poza =0;
@@ -79,7 +79,7 @@ public class Forest extends LocationBase {
                     lin.setY(1080);
                 }
 
-                else if (!l1.location1(lin.getX(), lin.getY()-SPEED) && poza ==0)
+                else if (!l1.location2(lin.getX(), lin.getY()-SPEED) && poza ==0)
                 {
                     lin.move(0,-SPEED);
                 }
@@ -94,7 +94,7 @@ public class Forest extends LocationBase {
                     lin.setY(-100);
                 }
 
-                else if (!l1.location1(lin.getX(), lin.getY()+SPEED) && poza ==1)
+                else if (!l1.location2(lin.getX(), lin.getY()+SPEED) && poza ==1)
                 {
                     lin.move(0,SPEED);
                 }
@@ -181,10 +181,10 @@ public class Forest extends LocationBase {
 
             g.drawImage(fon_forest, 0, 0,  null);
             g.drawImage(nekto_2mae, necto_minx, necto_miny, necto_width, necto_height, null);
-            if (poza ==0)g.drawImage(lin.getLin_2ushi() , lin.getX(), lin.getY(), null);
-            if (poza ==1)g.drawImage(lin.getLin_2mae() , lin.getX(), lin.getY(), null);
-            if (poza ==2)g.drawImage(lin.getLin_2migi() , lin.getX(), lin.getY(), null);
-            if (poza ==3)g.drawImage(lin.getLin_2hida() , lin.getX(), lin.getY(), null);
+            if (poza ==0)g.drawImage(lin.getLin_ushi() , lin.getX(), lin.getY(), null);
+            if (poza ==1)g.drawImage(lin.getLin_mae() , lin.getX(), lin.getY(), null);
+            if (poza ==2)g.drawImage(lin.getLin_migi() , lin.getX(), lin.getY(), null);
+            if (poza ==3)g.drawImage(lin.getLin_hida() , lin.getX(), lin.getY(), null);
             if (poza ==4)g.drawImage(hina_2ushi , lin.getX()-10, lin.getY(), null);
             if (k ==1)g.drawImage(nekto1_rech1 , 275, 650, null);
             if (k ==2 || k==3){
