@@ -1,29 +1,145 @@
 import javax.imageio.ImageIO;
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Forest extends LocationBase {
     private int visit_count = 0;
 
-    private final int necto_width = 108;
-    private final int necto_height =116;
-    private final int necto_minx=900;
-    private final int necto_miny = 500;
+    private final int necto_width = 86;
+    private final int necto_height = 116;
+    private final int necto_minx = 100;
+    private final int necto_miny = 750;
+    public final int hina_width = 82;
+    public final int hina_height = 98;
+    public final int hina_bok_width = 86;
 
-    private Lin1 lin = new Lin1(900,963-30 );
-    private Locate2 l1 = new Locate2(900,500);
-    private Locate2 l2 = new Locate2(900,500);
-    Rectangle zone = new Rectangle(898,535,60,109);
-    private BufferedImage nekto_2mae,fon3,fon_forest,nekto1_rech1,nekto1_rech2,nekto1_rech3,prinyat,tochka,hina_2ushi;
-    private int poza =0;
-    private  int k =0; // хрень, показывающая, какой диалог рисовать
-    private  int t;// y координата точки
+    private BufferedImage nekto_migi, fon_forest, nekto_hida, tochka, hina_ushi, hina_mae, hina_migi, hina_hida,aki_mae;
+
+    // Объявляем поля здесь, но создаем объекты в конструкторе после загрузки картинок
+    private MoveBase hina;
+    private MoveBase nekto;
+    private List<MoveBase> obstacles = new ArrayList<>();
+
+    private int poza = 0;
+    private int k = 0; // индикатор текущего диалога
+    private int t;     // y-координата точки
 
     private NektoLocationFinishListener finishListener;
+
+    public Forest() throws IOException {
+        // 1. Сначала загружаем все изображения
+        nekto_migi = ImageIO.read(new File("src\\inhren\\nekto_migi.png"));
+        nekto_hida = ImageIO.read(new File("src\\inhren\\nekto_hida.png"));
+        aki_mae = ImageIO.read(new File("src\\inhren\\aki_mae.png"));
+        fon_forest = ImageIO.read(new File("src\\inhren\\fon_forest_beta.png"));
+        tochka = ImageIO.read(new File("src\\inhren\\tochka.png"));
+        hina_ushi = ImageIO.read(new File("src\\inhren\\hina_2ushi.png"));
+        hina_mae = ImageIO.read(new File("src\\inhren\\hina_mae.png"));
+        hina_migi = ImageIO.read(new File("src\\inhren\\hina_migi.png"));
+        hina_hida = ImageIO.read(new File("src\\inhren\\hina_hida.png"));
+
+        // 2. Теперь создаем персонажа и препятствия (картинки уже не null!)
+        hina = new MoveBase(900, 963 - 30, hina_ushi,0.3);
+        nekto = new MoveBase(necto_minx, necto_miny, nekto_migi,0.3);
+
+        // 3. Добавляем все препятствия в список
+        obstacles.add(nekto);
+        obstacles.add(new MoveBase(1700, 630, aki_mae));
+        // Сюда можно добавлять другие объекты: obstacles.add(new MoveBase(x, y, img));
+
+        addKeyListener(kl);
+    }
+
+    private KeyListener kl = new KeyAdapter() {
+        @Override
+        public void keyPressed(KeyEvent e) {
+            int code = e.getKeyCode();
+
+            if (k == 0) {
+                switch (code) {
+                    case KeyEvent.VK_RIGHT -> handleMove(hina_migi, SPEED, 0);
+                    case KeyEvent.VK_LEFT  -> handleMove(hina_hida, -SPEED, 0);
+                    case KeyEvent.VK_UP    -> handleMove(hina_ushi, 0, -SPEED);
+                    case KeyEvent.VK_DOWN  -> handleMove(hina_mae, 0, SPEED);
+                }
+                repaint();
+            }
+
+            if (code == KeyEvent.VK_SPACE) {//хрень скатанная с stsrs
+                // Начало диалога
+            } else if (code == KeyEvent.VK_DOWN && k == 2) {
+                k = 3;
+                t = 810;
+                repaint();
+            } else if (code == KeyEvent.VK_UP && k == 3) {
+                k = 2;
+                t = 745;
+                repaint();
+            } else if (code == KeyEvent.VK_ENTER) {
+                if (k == 1) {
+                    k = 2;
+                    t = 745;
+                    repaint();
+                } else if (k == 2 || k == 3) {
+                    k = 4;
+
+                    repaint();
+                } else if (k == 4) {
+                    visit_count += 1;
+                    finishLocation(visit_count);
+                }
+            } else if (code == KeyEvent.VK_L) {//тестовая хрень
+                System.out.println(hina.getX() + " " + hina.getY() + " хиня лох");
+                nekto.setX(500);
+                nekto.setImg(nekto_hida);
+
+            }
+        }
+    };
+
+    private void handleMove(BufferedImage newImg, int dx, int dy) {
+        BufferedImage nowImg = hina.getImg();
+
+        //если поворотик
+        if (nowImg != newImg) {
+            boolean wasSide = (nowImg == hina_migi || nowImg == hina_hida);//боковой хиня щас
+            boolean isSide = (newImg == hina_migi || newImg == hina_hida);// будет
+
+            // смещение хини при смене прямого и бокового из-за разницы в ширине
+            if (isSide && !wasSide) {
+                hina.setX(hina.getX() + 2);
+            } else if (!isSide && wasSide) {
+                hina.setX(hina.getX() - 2);
+            }
+
+            hina.setImg(newImg);
+
+            // Выталкивание персонажа, если при повороте зона его ног задела препятствие
+
+            Point safePos = Norm_locate.resolveAllCollisions(
+                    newImg, hina.getX(), hina.getY(), hina.getFootRatio(), obstacles, dx, dy
+            );
+            hina.setX(safePos.x);
+            hina.setY(safePos.y);
+            return;
+        }
+
+        // следующие координаты, если все ок
+        int nextX = hina.getX() + dx;
+        int nextY = hina.getY() + dy;
+
+        boolean inBounds = nextX > 8 && (nextX + newImg.getWidth() < 1920) &&
+                nextY > 0 && (nextY + newImg.getHeight() < 1050);// проверка, не выходит ли персонажик за пределы карты
+
+        if (inBounds && !Norm_locate.checkAnyCollision(newImg, nextX, nextY, hina.getFootRatio(), obstacles)) {//если не выходит за карту и не сталкивается с кем-то
+            hina.move(dx, dy);
+        }
+    }
 
     private void finishLocation(int result) {
         if (finishListener != null) {
@@ -31,140 +147,8 @@ public class Forest extends LocationBase {
         }
     }
 
-    //реагирование на уход из локации
     public void setFinishListener(NektoLocationFinishListener listener) {
         finishListener = listener;
-    }
-
-    private KeyListener kl = new KeyAdapter() {
-        @Override
-        public void keyPressed(KeyEvent e) {
-            if (e.getKeyCode() == KeyEvent.VK_RIGHT && k==0)
-            {
-                if (lin.getX()+SPEED > 2000   )
-                {
-                    lin.setX(-60);
-                }
-
-                else if (!l2.location2(lin.getX()+SPEED, lin.getY()) && poza ==2)
-                {
-                    lin.move(SPEED,0);
-                }
-                if(poza !=2 && poza !=3){lin.setX(lin.getX()+13);}
-                poza =2;
-                repaint();
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_LEFT && k==0)
-            {
-                if (lin.getX()+SPEED < -60  )
-                {
-                    lin.setX(2000);
-                }
-
-                else if (!l2.location2(lin.getX()-SPEED, lin.getY()) && poza ==3)
-                {
-                    lin.move(-SPEED,0);
-                }
-                else
-                {
-                    System.out.println(lin.getX() + " " + lin.getY());
-                }
-                if(poza !=2 && poza !=3){lin.setX(lin.getX()+13);}
-                poza =3;
-                repaint();
-            } else if (e.getKeyCode() == KeyEvent.VK_UP && k==0)
-            {
-                if (lin.getY()+SPEED <-100  )
-                {
-                    lin.setY(1080);
-                }
-
-                else if (!l1.location2(lin.getX(), lin.getY()-SPEED) && poza ==0)
-                {
-                    lin.move(0,-SPEED);
-                }
-                if(poza !=0 && poza !=1){lin.setX(lin.getX()-13);}
-                poza =0;
-                repaint();
-            } else if (e.getKeyCode() == KeyEvent.VK_DOWN && k==0)
-            {
-
-                if (lin.getY()+SPEED > 1080 )
-                {
-                    lin.setY(-100);
-                }
-
-                else if (!l1.location2(lin.getX(), lin.getY()+SPEED) && poza ==1)
-                {
-                    lin.move(0,SPEED);
-                }
-                if(poza !=0 && poza !=1){lin.setX(lin.getX()-13);}
-                poza =1;
-                repaint();
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_SPACE)//начало диалога
-            {
-                if (zone.contains(lin.getX(), lin.getY()+35) && poza==0)
-                {
-                    k=1;
-                    repaint();
-                }
-
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_DOWN && k==2)//точка вниз
-            {
-                k=3;
-                t=810;
-                repaint();
-
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_UP && k==3)//точка вверх
-            {
-                k=2;
-                t=745;
-                repaint();
-
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_ENTER)
-            {
-
-                // продолжение диалога
-                if (k==1)
-                {
-                    k=2;
-                    t=745;
-                    repaint();
-                }
-
-                else if (k==2 || k==3)
-                {
-                    k=4;
-                    poza=4;
-
-                    repaint();
-                }
-                else if (k==4)
-                {
-                    visit_count += 1;
-                    finishLocation(visit_count);
-                }
-
-            }
-        }
-    };
-
-    public Forest() throws IOException {
-        nekto_2mae = ImageIO.read(new File("src\\inhren\\nekto_2mae.png"));
-        fon3 = ImageIO.read(new File("src\\inhren\\fon3.png"));
-        fon_forest = ImageIO.read(new File("src\\inhren\\fon_forest_beta.png"));
-        nekto1_rech1 = ImageIO.read(new File("src\\inhren\\nekto1_rech1.png"));
-        nekto1_rech2 = ImageIO.read(new File("src\\inhren\\nekto1_rech2.png"));
-        nekto1_rech3 = ImageIO.read(new File("src\\inhren\\nekto1_rech3.png"));
-        prinyat = ImageIO.read(new File("src\\inhren\\prinyat.png"));
-        tochka = ImageIO.read(new File("src\\inhren\\tochka.png"));
-        hina_2ushi = ImageIO.read(new File("src\\inhren\\hina_2ushi.png"));
-
-        addKeyListener(kl);
     }
 
     @Override
@@ -172,30 +156,25 @@ public class Forest extends LocationBase {
         return "Forest";
     }
 
-
-
     @Override
     protected void paintComponent(Graphics g) {
-        super.paintComponent(g); // Обязательный вызов для очистки буфера
+        super.paintComponent(g);
 
+        g.drawImage(fon_forest, 0, 0, null);
 
-            g.drawImage(fon_forest, 0, 0,  null);
-            g.drawImage(nekto_2mae, necto_minx, necto_miny, necto_width, necto_height, null);
-            if (poza ==0)g.drawImage(lin.getLin_ushi() , lin.getX(), lin.getY(), null);
-            if (poza ==1)g.drawImage(lin.getLin_mae() , lin.getX(), lin.getY(), null);
-            if (poza ==2)g.drawImage(lin.getLin_migi() , lin.getX(), lin.getY(), null);
-            if (poza ==3)g.drawImage(lin.getLin_hida() , lin.getX(), lin.getY(), null);
-            if (poza ==4)g.drawImage(hina_2ushi , lin.getX()-10, lin.getY(), null);
-            if (k ==1)g.drawImage(nekto1_rech1 , 275, 650, null);
-            if (k ==2 || k==3){
-                g.drawImage(nekto1_rech2 , 275, 650, null);
-                g.drawImage(prinyat , 1440, 725, null);
-                g.drawImage(tochka , 1480, t, null);
-            }
-            if (k ==4)g.drawImage(nekto1_rech3 , 275, 650, null);
+        List<MoveBase> renderList = new ArrayList<>(obstacles);// новый лист, чтобы добавить туда хину для отрисовки
+        renderList.add(hina);//+хина
 
+        // 2. Сортировка по координате ног
+        renderList.sort((a, b) -> {//если возвращает <0, то индекс a < индекса b, если >0, то индекс a >b, если =0, то как и было
+            int bottomA = a.getY() + a.getImg().getHeight();
+            int bottomB = b.getY() + b.getImg().getHeight();
+            return Integer.compare(bottomA, bottomB);//сравнивает целые чиселки a>b=>1, = =>0, < =>-1
+        });
 
+        // отрисовка в правильном порядке
+        for (MoveBase obj : renderList) {// в порядке от меньшего индекса к большему
+            g.drawImage(obj.getImg(), obj.getX(), obj.getY(), null);
+        }
     }
-
-};
-
+}

@@ -5,7 +5,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 
-public class Nekto extends LocationBase {
+public class Stars extends LocationBase {
     private int visit_count = 0;
     private boolean enter_clicked = false;
     private final int necto_width = 108;
@@ -13,12 +13,11 @@ public class Nekto extends LocationBase {
     private final int necto_minx=900;
     private final int necto_miny = 500;
 
-    private Lin1 lin = new Lin1(900,933 -433);
-    private MoveBase stars =new MoveBase(-1060-40,-640-800-200);
     private Zone_Stars l1 ;
     private Zone_Stars l2 ;
-
     private BufferedImage nekto_mae, stars_fon, fon2,nekto1_rech0,nekto1_rech1,nekto1_rech2,nekto1_rech3,prinyat,tochka, hina_ushi, big_stars;
+    private Lin1 lin = new Lin1(900,933 -433);
+    private MoveBase stars =new MoveBase(-1060-40,-640-800-200);
 
     private int poza =0;
     private  int rech =0; // хрень, показывающая, какой диалог рисовать
@@ -197,7 +196,7 @@ public class Nekto extends LocationBase {
 
 
 
-    public Nekto() throws IOException {
+    public Stars() throws IOException {
 
         nekto_mae = ImageIO.read(new File("src\\inhren\\nekto_2mae.png"));
         stars_fon = ImageIO.read(new File("src\\inhren\\stars_nekto_fon.png"));
@@ -216,7 +215,7 @@ public class Nekto extends LocationBase {
 
     @Override
     public String getLocationId() { // передает id
-        return "Nekto";
+        return "Stars";
     }
 
 
