@@ -4,53 +4,53 @@ import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.*;
 import java.util.List;
 
 public class Forest extends LocationBase {
-    private int visit_count = 0;
-
-    private final int necto_width = 86;
-    private final int necto_height = 116;
     private final int necto_minx = 100;
     private final int necto_miny = 750;
-    public final int hina_width = 82;
-    public final int hina_height = 98;
-    public final int hina_bok_width = 86;
+    private Font dialogFont;//шрифт
+    private DialogBox dialogBox;
 
-    private BufferedImage nekto_migi, fon_forest, nekto_hida, tochka, hina_ushi, hina_mae, hina_migi, hina_hida,aki_mae;
+    private BufferedImage fon_forest,hina_mae,hina_ushi,hina_migi,hina_hida;
 
-    // Объявляем поля здесь, но создаем объекты в конструкторе после загрузки картинок
+
     private MoveBase hina;
     private MoveBase nekto;
+    private MoveBase aki;
+    private List<TalkableNpc> npcs = new ArrayList<>(); //персонажи, с которыми можно побазарить
     private List<MoveBase> obstacles = new ArrayList<>();
+    private Set<String> flags = new HashSet<>();//хранилище данных в единственном числе
+    private DialogNode currentDialog = null; // есть ли диалог
+    private int selectedChoice = 1;
 
-    private int poza = 0;
-    private int k = 0; // индикатор текущего диалога
-    private int t;     // y-координата точки
+    private boolean is_in_dialog = false; // индикатор нахождения в диалоге
 
-    private NektoLocationFinishListener finishListener;
+    private BaseLocationFinishListener finishListener;
 
     public Forest() throws IOException {
-        // 1. Сначала загружаем все изображения
-        nekto_migi = ImageIO.read(new File("src\\inhren\\nekto_migi.png"));
-        nekto_hida = ImageIO.read(new File("src\\inhren\\nekto_hida.png"));
-        aki_mae = ImageIO.read(new File("src\\inhren\\aki_mae.png"));
-        fon_forest = ImageIO.read(new File("src\\inhren\\fon_forest_beta.png"));
-        tochka = ImageIO.read(new File("src\\inhren\\tochka.png"));
-        hina_ushi = ImageIO.read(new File("src\\inhren\\hina_2ushi.png"));
-        hina_mae = ImageIO.read(new File("src\\inhren\\hina_mae.png"));
-        hina_migi = ImageIO.read(new File("src\\inhren\\hina_migi.png"));
-        hina_hida = ImageIO.read(new File("src\\inhren\\hina_hida.png"));
+        dialogFont = FontExample.loadCustomFont("/inhren/shrift.ttf", 45f);
+        dialogBox = new DialogBox(35, this::repaint);
 
-        // 2. Теперь создаем персонажа и препятствия (картинки уже не null!)
+        fon_forest = ImageIO.read(new File("src\\inhren\\fon_forest_beta.png"));
+
+        hina_mae= hina_mae1;
+        hina_ushi=hina_ushi1;
+        hina_migi=hina_migi1;
+        hina_hida=hina_hida1;
+
+
         hina = new MoveBase(900, 963 - 30, hina_ushi,0.3);
         nekto = new MoveBase(necto_minx, necto_miny, nekto_migi,0.3);
+        aki = new MoveBase(1700, 630, aki_mae,0.3);
 
-        // 3. Добавляем все препятствия в список
+       // Добавление препятствий в список
         obstacles.add(nekto);
-        obstacles.add(new MoveBase(1700, 630, aki_mae));
-        // Сюда можно добавлять другие объекты: obstacles.add(new MoveBase(x, y, img));
+        obstacles.add(aki);
+        //obstacles.add(new MoveBase(1700, 630, aki_mae));
+        npcs.add(new TalkableNpc(aki, 100, buildAkiDialog()));
+        npcs.add(new TalkableNpc(nekto, 100, buildNektoDialog()));
 
         addKeyListener(kl);
     }
@@ -60,47 +60,158 @@ public class Forest extends LocationBase {
         public void keyPressed(KeyEvent e) {
             int code = e.getKeyCode();
 
-            if (k == 0) {
+            if (!is_in_dialog) {
                 switch (code) {
                     case KeyEvent.VK_RIGHT -> handleMove(hina_migi, SPEED, 0);
                     case KeyEvent.VK_LEFT  -> handleMove(hina_hida, -SPEED, 0);
                     case KeyEvent.VK_UP    -> handleMove(hina_ushi, 0, -SPEED);
                     case KeyEvent.VK_DOWN  -> handleMove(hina_mae, 0, SPEED);
+                    case KeyEvent.VK_SPACE -> startDialog();
+                    case KeyEvent.VK_L -> { System.out.println(hina.getX() + " " + hina.getY() + " хиня лох");
+                        nekto.setX(500);
+                        nekto.setImg(nekto_hida); }
                 }
                 repaint();
             }
-
-            if (code == KeyEvent.VK_SPACE) {//хрень скатанная с stsrs
-                // Начало диалога
-            } else if (code == KeyEvent.VK_DOWN && k == 2) {
-                k = 3;
-                t = 810;
-                repaint();
-            } else if (code == KeyEvent.VK_UP && k == 3) {
-                k = 2;
-                t = 745;
-                repaint();
-            } else if (code == KeyEvent.VK_ENTER) {
-                if (k == 1) {
-                    k = 2;
-                    t = 745;
-                    repaint();
-                } else if (k == 2 || k == 3) {
-                    k = 4;
-
-                    repaint();
-                } else if (k == 4) {
-                    visit_count += 1;
-                    finishLocation(visit_count);
+            else {//диалог
+                if (currentDialog.has_choice) { // Если сейчас окно с выбором
+                    if (code == KeyEvent.VK_UP)   selectedChoice = 1;
+                    if (code == KeyEvent.VK_DOWN) selectedChoice = 2;
                 }
-            } else if (code == KeyEvent.VK_L) {//тестовая хрень
-                System.out.println(hina.getX() + " " + hina.getY() + " хиня лох");
-                nekto.setX(500);
-                nekto.setImg(nekto_hida);
+                if (code == KeyEvent.VK_ENTER) {//прекращает набор буковок в фразе
+                    if (!dialogBox.isFinished()) {
+                        dialogBox.skipAnimation();
+                    }
+                    else {
+                        advanceDialog();
+                        updateHinaSprites();//добавление венка хинате
+                    }
+                }
 
             }
+
+
+            repaint();
         }
     };
+
+    private void updateHinaSprites() {
+        if (flags.contains("хиня с венком")) {
+            BufferedImage cur = hina.getImg();
+
+            if (cur == hina_mae) hina.setImg(hina_mae_venok);
+            else if (cur == hina_ushi) hina.setImg(hina_ushi_venok);
+            else if (cur == hina_migi) hina.setImg(hina_migi_venok);
+            else if (cur == hina_hida) hina.setImg(hina_hida_venok);
+
+            hina_mae = hina_mae_venok;
+            hina_ushi = hina_ushi_venok;
+            hina_migi = hina_migi_venok;
+            hina_hida = hina_hida_venok;
+        }
+
+    }
+
+    //Диалоги!
+
+    //на данный момент в текущем диалоге уже показан текст и запомнен флаг (это делается по первому входу в диалог)
+    //это переход к следующему диалогу (или к завершению локации)
+    //в новом диалоге сразу показываем текст и запоминаем флаг
+    private void advanceDialog() {
+        // Если эта реплика должна завершить локацию
+        if (currentDialog.finishesLocation) {
+            currentDialog = null;
+            finishLocation();
+            return;
+        }
+        // Переход на следующую картинку
+        if (currentDialog.choice1 != null) {
+            currentDialog = (selectedChoice == 1) ? currentDialog.choice1 : currentDialog.choice2;
+            selectedChoice = 1;
+        } else {
+            currentDialog = currentDialog.next;
+        }
+
+        if (currentDialog != null) {
+            if (currentDialog.flagToAdd != null) {
+                flags.add(currentDialog.flagToAdd);
+            }
+            dialogBox.start("имя npc", currentDialog.text);
+        } else {
+            is_in_dialog = false;
+        }
+    }
+
+    private void startDialog()
+    {
+        for (TalkableNpc npc : npcs) {
+            if (canTalkTo(npc.npc(), npc.max_dist()))
+            {
+                currentDialog = npc.first_dialog();
+                if (currentDialog != null)
+                {
+                    selectedChoice = 1;
+                    is_in_dialog = true;
+                    if (currentDialog.flagToAdd != null) {//ели есть флаг - добавить
+                        flags.add(currentDialog.flagToAdd);
+                    }
+                    dialogBox.start("имя npc", currentDialog.text);
+                }
+                break;
+            }
+        }
+    }
+
+    private boolean canTalkTo(MoveBase npc, int maxDist) {
+        int hx = hina.getX() + hina.getImg().getWidth() / 2;
+        //int hy = hina.getY() + hina.getImg().getHeight();
+        int hy = hina.getY() + hina.getImg().getHeight()*(int)(1-hina.getFootRatio()/2);
+
+        int nx = npc.getX() + npc.getImg().getWidth() / 2;
+        //int ny = npc.getY() + npc.getImg().getHeight();
+        int ny = npc.getY() + npc.getImg().getHeight()*(int)(1-npc.getFootRatio()/2);
+
+        int dx = nx - hx;
+        int dy = ny - hy;
+
+        if (dx * dx + dy * dy > maxDist * maxDist) {
+            return false;
+        }
+
+        BufferedImage imj = hina.getImg();
+        if (imj == hina_migi && dx > 0 && Math.abs(dx) >= Math.abs(dy)) return true;
+        if (imj == hina_hida && dx < 0 && Math.abs(dx) >= Math.abs(dy)) return true;
+        if (imj == hina_mae  && dy > 0 && Math.abs(dy) >= Math.abs(dx)) return true;
+        if (imj == hina_ushi && dy < 0 && Math.abs(dy) >= Math.abs(dx)) return true;
+
+        return false;
+    }
+
+
+    private DialogNode buildAkiDialog() {
+
+       DialogNode first = new DialogNode("Приветик, Хиня! Смотри, какой я красивый венок сделала!");
+        DialogNode next = new DialogNode("Слушай, а хочешь и тебе сделаю?", true);
+        first.next = next;
+        DialogNode next_choice1 = new DialogNode("Вау, как миленько получилось, ты прям настоящее солнышко!");
+        DialogNode next_choice2 = new DialogNode("Ну ладно, можешь вернутся, если передумаешь... наверно");
+        next.choice1 = next_choice1;
+        next.choice2 = next_choice2;
+        next_choice1.flagToAdd = "хиня с венком";
+        next_choice2.flagToAdd ="talked_aki1" ;
+        return first;
+    }
+
+    
+    private DialogNode buildNektoDialog() {
+
+        DialogNode first = new DialogNode("nekto2_rech1  хиня лох лох лох лохлох лох лх лох лох л хл хлолх лох!");
+        DialogNode next = new DialogNode("nekto2_rech2", true);
+        first.next = next;
+        next.flagToAdd = "talked_nekto";
+        return first;
+    }
+
 
     private void handleMove(BufferedImage newImg, int dx, int dy) {
         BufferedImage nowImg = hina.getImg();
@@ -141,13 +252,14 @@ public class Forest extends LocationBase {
         }
     }
 
-    private void finishLocation(int result) {
+
+    private void finishLocation() {
         if (finishListener != null) {
-            finishListener.onLocationFinished(getLocationId(), result);
+            finishListener.onLocationFinished(getLocationId());
         }
     }
 
-    public void setFinishListener(NektoLocationFinishListener listener) {
+    public void setFinishListener(BaseLocationFinishListener listener) {
         finishListener = listener;
     }
 
@@ -155,6 +267,7 @@ public class Forest extends LocationBase {
     public String getLocationId() {
         return "Forest";
     }
+    
 
     @Override
     protected void paintComponent(Graphics g) {
@@ -175,6 +288,20 @@ public class Forest extends LocationBase {
         // отрисовка в правильном порядке
         for (MoveBase obj : renderList) {// в порядке от меньшего индекса к большему
             g.drawImage(obj.getImg(), obj.getX(), obj.getY(), null);
+        }
+         int x =275, y=650;
+
+        if (currentDialog != null) {
+
+          dialogBox.draw(g,  x, y, 600,
+                  dialogFont,dialogFont, dark_brown, cream, cream);
+
+            if (currentDialog.has_choice) {
+                //dialogBox.easydraw(g,"   да\n   нет", x+dialogBox.getWidth()+10,dialogBox.getBoxY(),dialogFont, brown, cream, cream);
+                dialogBox.specialeasydraw(g,"   да\n   нет", dialogFont, dark_brown, cream, cream);
+                int pointY = (selectedChoice == 1) ? dialogBox.getBoxY()+40 : dialogBox.getBoxY()+80;
+                g.drawImage(tochka, x+dialogBox.getWidth()+30, pointY, null); //  X точки
+            }
         }
     }
 }

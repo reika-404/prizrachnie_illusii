@@ -40,22 +40,22 @@ public class Game extends JFrame {
     }
 
     private void handleNektoFinished(String id, int result) {//типо finishl
-        if ("Stars".equals(id))// id Nekto?
+        nektoVisited = result;
+        if (nektoVisited == 1)
         {
-            nektoVisited = result;
             switchToLocation("Forest");
             System.out.println("Stars visited " + nektoVisited);
         }
         else
         {
-            nekto1Visited = result;
-            switchToLocation("Stars");
-            System.out.println("Forest visited " + nekto1Visited);
+            //switchToLocation("OpenEnd");
+            System.out.println("Nekto visited " + nekto1Visited);
         }
-        if (nektoVisited == 5)
-        {
-            dispose();
-        }
+    }
+
+    private void handleForestFinished(String id) {
+        switchToLocation("Stars"); //В НОВУЮ ЛОКАЦИЮ!!!!!
+        System.out.println("Forest visited ");
     }
 
     public Game() {
@@ -70,10 +70,11 @@ public class Game extends JFrame {
             addLocation(stars);
 
             Forest forest = new Forest();
-            forest.setFinishListener(this::handleNektoFinished);
+            forest.setFinishListener(this::handleForestFinished);
             addLocation(forest);
 
             Inventory inventory = new Inventory();
+
             inventory.setOpaque(false);
 
 
@@ -94,20 +95,19 @@ public class Game extends JFrame {
             InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);// мап который ставит в соответствие кнопку и название действия
             ActionMap actionMap = rootPane.getActionMap();// мап который ставит в соответствие действие и название действия
 
-// Нажатие X: показать p1 и передать фокус
+
             inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, 0), "showInventory");
             actionMap.put("showInventory", new AbstractAction() {
                 @Override
                 public void actionPerformed(ActionEvent e) {//метод выполнения действия
-                    inventory.reset();
+                   inventory.reset();
                     inventory.setVisible(true);
 
-                    inventory.requestFocusInWindow();//передача фокуса
+                   inventory.requestFocusInWindow();//передача фокуса
                 }
             });
 
-// Нажатие Q: скрыть p1 и вернуть фокус на p2
-            inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), "hideInventory");
+         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), "hideInventory");
             actionMap.put("hideInventory", new AbstractAction() {
                 @Override
                 public void actionPerformed(ActionEvent e) {
@@ -118,11 +118,15 @@ public class Game extends JFrame {
                     }
                 }
             });
-            /// ///////////////////////////
+        /// ///////////////////////////
             switchToLocation("Stars");
             setVisible(true);
         } catch (IOException e) {
             System.err.println("Ошибка при чтении изображения4: " + e.getMessage());
+        }
+        catch (Error e) {
+            System.err.println("Ошибка: " + e.getMessage());
+            dispose();
         }
         addMouseListener(vl);
     }
