@@ -110,9 +110,7 @@ public class Forest extends LocationBase {
 
 
     private DialogNode buildAkiDialog() {
-      //  if (flags.contains("talked_aki")) {
-      //      return new DialogNode(dlg_aki_repeat); // Если уже говорили раньше
-      //  }
+
        DialogNode first = new DialogNode("Приветик, Хиня! Смотри, какой я красивый венок сделала!");
         DialogNode next = new DialogNode("Слушай, а хочешь и тебе сделаю?", true);
         first.choice1 = next;
@@ -127,12 +125,7 @@ public class Forest extends LocationBase {
 
     
     private DialogNode buildNektoDialog() {
-        // Вариант 1: Хина УЖЕ поговорила с Аки до этого
-//        if (flags.contains("talked_aki")) {
-//            DialogNode special = new DialogNode(dlg_nekto_after_aki);
-//            special.finishesLocation = true; // После этой реплики переход на следующую локацию
-//            return special;
-//        }
+
 
         DialogNode first = new DialogNode("Странное дело: на том берегу твои друзья, а ты  почему-то за меня цепляешься...");
         DialogNode next = new DialogNode("Ты хочешь покинуть это место?", true);
