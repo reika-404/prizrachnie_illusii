@@ -2,15 +2,15 @@ import javax.swing.*;
 import java.awt.event.*;
 import java.awt.CardLayout;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public class Game extends JFrame {
     private CardLayout cardLayout = new CardLayout();//преключения между панельками
     private JPanel locations;
     private final HashMap<String, LocationBase> locationsById = new HashMap<>();
-    LocationBase currentLocation;
+    private LocationBase currentLocation;
+
+    private Set<String> flags = new HashSet<>();//хранилище данных в единственном числе
 
     //тест переключения между панелями
     private int nektoVisited = 0;
@@ -43,6 +43,7 @@ public class Game extends JFrame {
         nektoVisited = result;
         if (nektoVisited == 1)
         {
+            System.out.println(flags.size()+" flags before forest");
             switchToLocation("Forest");
             System.out.println("Stars visited " + nektoVisited);
         }
@@ -56,6 +57,7 @@ public class Game extends JFrame {
     private void handleForestFinished(String id) {
         switchToLocation("Stars"); //В НОВУЮ ЛОКАЦИЮ!!!!!
         System.out.println("Forest visited ");
+        System.out.println(flags.size()+" flags added in forest");
     }
 
     public Game() {
@@ -65,26 +67,26 @@ public class Game extends JFrame {
             setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             locations = new JPanel(cardLayout);
 
-            Stars stars = new Stars();
+            Stars stars = new Stars(flags);
             stars.setFinishListener(this::handleNektoFinished);// реакция на  завершение локации handleNektoFinished--это finishlistener
             addLocation(stars);
 
-            Forest forest = new Forest();
+            Forest forest = new Forest(flags);
             forest.setFinishListener(this::handleForestFinished);
             addLocation(forest);
 
-            Inventory inventory = new Inventory();
 
+            Inventory inventory = new Inventory();
             inventory.setOpaque(false);
 
 
             JLayeredPane layeredPane = getLayeredPane();//еще один менеджер компоновки, можно показывать один объект над другим
 
-// Для JLayeredPane нужно явно задавать размеры и координаты панелей
+
             locations.setBounds(0, 0, getWidth(), getHeight());
             inventory.setBounds(500, 200, 900, 400);
 
-// Добавляем на разные слои (чем больше число, тем выше слой)
+
             layeredPane.add(locations, JLayeredPane.DEFAULT_LAYER);// самый основной слой типо самый низ
             layeredPane.add(inventory, JLayeredPane.PALETTE_LAYER);// след слой
 
@@ -95,19 +97,20 @@ public class Game extends JFrame {
             InputMap inputMap = rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);// мап который ставит в соответствие кнопку и название действия
             ActionMap actionMap = rootPane.getActionMap();// мап который ставит в соответствие действие и название действия
 
-
+// Нажатие X: показать p1 и передать фокус
             inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, 0), "showInventory");
             actionMap.put("showInventory", new AbstractAction() {
                 @Override
                 public void actionPerformed(ActionEvent e) {//метод выполнения действия
-                   inventory.reset();
+                     inventory.reset();
                     inventory.setVisible(true);
 
-                   inventory.requestFocusInWindow();//передача фокуса
+                inventory.requestFocusInWindow();//передача фокуса
                 }
             });
 
-         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), "hideInventory");
+
+            inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Q, 0), "hideInventory");
             actionMap.put("hideInventory", new AbstractAction() {
                 @Override
                 public void actionPerformed(ActionEvent e) {

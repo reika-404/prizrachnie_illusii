@@ -4,231 +4,190 @@ import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 public class Stars extends LocationBase {
     private int visit_count = 0;
     private boolean enter_clicked = false;
-    private final int necto_width = 108;
-    private final int necto_height =116;
-    private final int necto_minx=900;
-    private final int necto_miny = 500;
 
-    private Zone_Stars l1 ;
-    private Zone_Stars l2 ;
-    private BufferedImage nekto_mae, stars_fon, fon2,nekto1_rech0,nekto1_rech1,nekto1_rech2,nekto1_rech3,prinyat,tochka, hina_ushi, big_stars;
-    private Lin1 lin = new Lin1(900,933 -433);
-    private MoveBase stars =new MoveBase(-1060-40,-640-800-200);
+    private static final int stars_w = 4040;
+    private static final int stars_h = 2360;
+    private static final int nekto_x = 1974;
+    private static final int nekto_y = 1151;
 
-    private int poza =0;
-    private  int rech =0; // хрень, показывающая, какой диалог рисовать
-    private  int t;// y координата точки
+    private BufferedImage stars_fon, fon2, big_stars;
+
+    private MoveBase stars = new MoveBase(-1100, -1640);
+    private MoveBase nekto ;
+
+    private final List<MoveBase> obstacles = new ArrayList<>();
     private int k;
 
+    private NektoLocationFinishListener finishListener;
 
-    private NektoLocationFinishListener finishListener;//объект, удолетворяющий интерфейсу.
-
-    private void finishLocation() {
+    @Override
+    protected void finishLocation() {
         if (finishListener != null) {
-            finishListener.onLocationFinished(getLocationId(), visit_count);// передеча инфы
+            visit_count++;
+            finishListener.onLocationFinished(getLocationId(), visit_count);
         }
     }
 
-    //реагирование на уход из локации
-    public void setFinishListener(NektoLocationFinishListener listener) {// делает finishlistner
+    public void setFinishListener(NektoLocationFinishListener listener) {
         finishListener = listener;
     }
 
 
+    public Stars(Set<String> flags) throws IOException {
+        super(flags);
+        stars_fon = ImageIO.read(new File("src\\inhren\\stars_fon.png"));
+        fon2 = ImageIO.read(new File("src\\inhren\\fon2.png"));
+        big_stars = combineImages(stars_fon);
+
+
+        nekto = new MoveBase(0, 0,nekto_mae,0.4,nekto_mae,nekto_ushi,nekto_migi,nekto_hida);
+        obstacles.add(nekto);
+        updateNektoPosition();
+        npcs.add(new TalkableNpc("Некто", nekto, 100, buildNektoDialog(),false));
+
+        mainCharacter = new MoveBase(900, 500,lin_ushi,0.1);
+        dialogBox.start("Некто","...Линь, ты опять потерялся..");
+        addKeyListener(kl);
+    }
+
+
+    private void updateNektoPosition() {
+        int nx = (stars.getX() + nekto_x) % stars_w;//координата х первого некто отн левого края
+        if (nx < -nekto_mae.getWidth()) nx += stars_w;//если некто оказался невидим слева, появляется правый некто
+
+        int ny = (stars.getY() + nekto_y) % stars_h;//координата первого у некто отн левого края
+        if (ny < -nekto_mae.getHeight()) ny += stars_h;//аналогично
+
+        //новые координаты
+        nekto.setX(nx);
+        nekto.setY(ny);
+    }
+
+    private void handleMove(BufferedImage targetSprite, int starDx, int starDy) {
+        BufferedImage currentSprite = mainCharacter.getImg();
+
+        // Поворот на месте
+        if (currentSprite != targetSprite) {
+            boolean wasSide = (currentSprite == lin_migi || currentSprite == lin_hida);
+            boolean isSide = (targetSprite == lin_migi || targetSprite == lin_hida);
+
+            if (isSide && !wasSide) {
+                mainCharacter.setX(mainCharacter.getX() + 13);
+            } else if (!isSide && wasSide) {
+                mainCharacter.setX(mainCharacter.getX() -13);
+            }
+
+            mainCharacter.setImg(targetSprite);
+
+            Point safePos = Norm_locate.resolveAllCollisions(
+                    targetSprite, mainCharacter.getX(), mainCharacter.getY(), mainCharacter.getFootRatio(),
+                    obstacles, -starDx, -starDy
+            );
+            mainCharacter.setX(safePos.x);
+            mainCharacter.setY(safePos.y);
+            return;
+        }
+
+        // Шаг вперёд
+        int testLinX = mainCharacter.getX() - starDx;
+        int testLinY = mainCharacter.getY() - starDy;
+
+        if (!Norm_locate.checkAnyCollision(targetSprite, testLinX, testLinY, mainCharacter.getFootRatio(), obstacles)) {
+            int nextStarX = stars.getX() + starDx;
+            int nextStarY = stars.getY() + starDy;
+
+            if (nextStarX < -6160) nextStarX += stars_w;
+            if (nextStarX > 0) nextStarX -= stars_w;
+
+            if (nextStarY < -3640) nextStarY += stars_h;
+            if (nextStarY > 0) nextStarY -= stars_h;
+
+            stars.setX(nextStarX);
+            stars.setY(nextStarY);
+            updateNektoPosition();
+        }
+    }
 
     private KeyListener kl = new KeyAdapter() {
         @Override
         public void keyPressed(KeyEvent e) {
             k++;
-            l1=new Zone_Stars(stars.getX()+1060+914,0,stars.getY()+640+511);
-            l2=new Zone_Stars(stars.getX()+1060+914,13,stars.getY()+640+511);
+            int code = e.getKeyCode();
 
-            if (e.getKeyCode() == KeyEvent.VK_RIGHT && rech ==0)
-            {
-                if (!l2.location1(lin.getX()+SPEED, lin.getY()) && poza ==2) {
-                    //бесконечное хождение
-                    if (stars.getX() - SPEED < -6160) {
-                        // System.out.println(stars.getX());
-                        System.out.println(lin.getX());
-                        stars.setX(stars.getX() +4040);
-
-                        // System.out.println(stars.getX());
-                    } else  {
-                        stars.move(-SPEED, 0);
+            if (!is_in_dialog && enter_clicked) {
+                switch (code) {
+                    case KeyEvent.VK_RIGHT -> handleMove(lin_migi, -SPEED, 0);
+                    case KeyEvent.VK_LEFT  -> handleMove(lin_hida, SPEED, 0);
+                    case KeyEvent.VK_UP    -> handleMove(lin_ushi, 0, SPEED);
+                    case KeyEvent.VK_DOWN  -> handleMove(lin_mae, 0, -SPEED);
+                    case KeyEvent.VK_SPACE -> startDialog();
+                }
+                repaint();
+            }
+            else if (enter_clicked) {//диалог
+                updateChoiceSelection(code);
+                if (code == KeyEvent.VK_ENTER) {//прекращает набор буковок в фразе
+                    if (!dialogBox.isFinished()) {
+                        dialogBox.skipAnimation();
                     }
-
-
-                    // конец его
-
-
-
-                }
-                if(poza !=2 && poza !=3){lin.setX(lin.getX()+13);}
-                poza =2;
-                repaint();
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_LEFT && rech ==0) {
-                if (!l2.location1(lin.getX()-SPEED, lin.getY()) &&poza ==3)
-                {
-                    //бесконечное хождение
-                    if (stars.getX() + SPEED > 0) {
-
-                        stars.setX(-4040 +stars.getX());
+                    else {
+                        advanceDialog();
+                        toHina();
                     }
-                    else  {
-                        stars.move(SPEED, 0);
-                    }
-
-
-                    // конец его
-
-
-
                 }
-
-                if(poza !=2 && poza !=3){lin.setX(lin.getX()+13);}
-                poza =3;
-                repaint();
-            } else if (e.getKeyCode() == KeyEvent.VK_UP && rech ==0)
-            {
-                if (!l1.location1(lin.getX(), lin.getY()-SPEED)&& poza ==0) {
-                    //бесконечное хождение
-                    if (stars.getY() + SPEED > 0) {
-                        stars.setY(-2360 +stars.getY());
-                    } else  {
-                        stars.move(0, SPEED);
-                    }
-
-
-                    // конец его
-
-
-                }
-
-                if(poza !=0 && poza !=1){lin.setX(lin.getX()-13);}
-                poza =0;
-                repaint();
-            } else if (e.getKeyCode() == KeyEvent.VK_DOWN && rech ==0) {
-                if (!l1.location1(lin.getX(), lin.getY()+SPEED) && poza ==1) {
-                    //бесконечное хождение
-                    if (stars.getY() - SPEED < -3640) {
-                        stars.setY( stars.getY() + 2360);
-                    } else {
-                        stars.move(0, -SPEED);
-                    }
-
-
-                    // конец его
-
-
-                }
-                //else System.out.println(stars.getY()+  " hren down");
-
-                if(poza !=0 && poza !=1){lin.setX(lin.getX()-13);}
-                poza =1;
                 repaint();
             }
-            else if (e.getKeyCode() == KeyEvent.VK_SPACE)//начало диалога
-            {
-                if (l1.zone_rech(lin.getX(), lin.getY()+35) && poza==0)
-                {
-                    rech =1;
-                    repaint();
-                }
-
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_DOWN && rech ==2)//точка вниз
-            {
-                rech =3;
-                t=810+10;
+            else if (code == KeyEvent.VK_ENTER) {
+                enter_clicked = true;
                 repaint();
+            }
 
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_UP && rech ==3)//точка вверх
-            {
-                rech =2;
-                t=745+10;
-                repaint();
-
-            }
-            else if (e.getKeyCode() == KeyEvent.VK_ENTER)
-            {
-                if (!enter_clicked) // фон 2
-                {
-                    enter_clicked = true;
-                    repaint();
-                }
-                // продолжение диалога
-                if (rech ==1)
-                {
-                    rech =2;
-                    t=745;
-                    repaint();
-                }
-
-                else if (rech ==2 || rech ==3)
-                {
-                    rech =4;
-                    poza=4;
-                    lin.setY(lin.getY()+20);
-
-                    repaint();
-                }
-                else if (rech ==4)
-                {
-                    visit_count += 1;
-                    finishLocation();
-                }
-            }
-            if (e.getKeyCode()==KeyEvent.VK_L){
-                System.out.println( lin.getX()+" "+ lin.getY() +" линька лох" );
-            }
-            if (e.getKeyCode()==KeyEvent.VK_S){
-                System.out.println( stars.getX()+" "+ stars.getY() +" звезды лохи" );
-            }
 
         }
     };
 
+    private void toHina() {
+        if (flags.contains("линь теперь хиня")) {;
+             mainCharacter.setImg(hina_ushi1);
+            mainCharacter.setX(mainCharacter.getX() - 10);
+            mainCharacter.setY(mainCharacter.getY() + 20);
+        }
+
+    }
 
 
-    public Stars() throws IOException {
-
-        nekto_mae = ImageIO.read(new File("src\\inhren\\nekto_2mae.png"));
-        stars_fon = ImageIO.read(new File("src\\inhren\\stars_nekto_fon.png"));
-        fon2 = ImageIO.read(new File("src\\inhren\\fon2.png"));
-        nekto1_rech0 = ImageIO.read(new File("src\\inhren\\nekto1_rech0.png"));
-        nekto1_rech1 = ImageIO.read(new File("src\\inhren\\nekto1_rech1.png"));
-        nekto1_rech2 = ImageIO.read(new File("src\\inhren\\nekto1_rech2.png"));
-        nekto1_rech3 = ImageIO.read(new File("src\\inhren\\nekto1_rech3.png"));
-        prinyat = ImageIO.read(new File("src\\inhren\\prinyat.png"));
-        tochka = ImageIO.read(new File("src\\inhren\\black_star.png"));
-        hina_ushi = ImageIO.read(new File("src\\inhren\\hina_2ushi.png"));
-        big_stars = combineImages(stars_fon);
-        // Добавляем слушатель клавиатуры
-        addKeyListener(kl);
+    private DialogNode buildNektoDialog() {
+        DialogNode first = new DialogNode("Здравствуй, Линь. Это поможет тебе воссоединиться с друзьями.");
+        DialogNode next = new DialogNode("(Протягивает белую ткань, она чем-то напоминает простыню)", true);
+        DialogNode end = new DialogNode("Удачи тебе, Хината!");
+        first.choice1 = next;
+        next.choice1=end;
+        next.choice2=end;
+        end.flagToAdd = "линь теперь хиня";
+        end.finishesLocationChoice1 = true;
+        return first;
     }
 
     @Override
-    public String getLocationId() { // передает id
+    public String getLocationId() {
         return "Stars";
     }
 
+    private BufferedImage combineImages(BufferedImage img1) {
+        BufferedImage combined = new BufferedImage(8080, 4720, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = combined.createGraphics();
 
-    private BufferedImage combineImages(BufferedImage img1) {// создание одной картинки из 4-х одинаковых
-
-        BufferedImage combined = new BufferedImage(8080,4720, BufferedImage.TYPE_INT_ARGB);
-        Graphics g2 = combined.createGraphics();
-
-        g2.drawImage(img1, 0, 0, 4040, 2360,  null);
-        g2.drawImage(img1, 4040, 0, 4040, 2360,  null);
-        g2.drawImage(img1, 0, 2360, 4040, 2360,  null);
-        g2.drawImage(img1, 4040, 2360, 4040, 2360,  null);
-        // Обязательное освобождение системных ресурсов графического контекста
+        g2.drawImage(img1, 0, 0, stars_w, stars_h, null);
+        g2.drawImage(img1, stars_w, 0, stars_w, stars_h, null);
+        g2.drawImage(img1, 0, stars_h, stars_w, stars_h, null);
+        g2.drawImage(img1, stars_w, stars_h, stars_w, stars_h, null);
         g2.dispose();
 
         return combined;
@@ -237,32 +196,28 @@ public class Stars extends LocationBase {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        if (enter_clicked)
-        {
-
-            if(big_stars != null) g.drawImage(big_stars, stars.getX(), stars.getY(),8080,4720,  this);
-
-            //g.drawImage(nekto_mae, necto_minx,stars.getY()+640+ necto_miny, necto_width, necto_height, null);
-            if (poza ==0)g.drawImage(lin.getLin_ushi() , lin.getX(), lin.getY(), null);
-            if (poza ==1)g.drawImage(lin.getLin_mae() , lin.getX(), lin.getY(), null);
-            if (poza ==2)g.drawImage(lin.getLin_migi() , lin.getX(), lin.getY(), null);
-            if (poza ==3)g.drawImage(lin.getLin_hida() , lin.getX(), lin.getY(), null);
-            if (poza ==4)g.drawImage(hina_ushi, lin.getX()-10, lin.getY(), null);
-            if (k>=2 && k<50)g.drawImage(nekto1_rech0 , 275, 650, null);
-            if (rech ==1)g.drawImage(nekto1_rech1 , 275, 650, null);
-            if (rech ==2 || rech ==3){
-                g.drawImage(nekto1_rech2 , 275, 650, null);
-                g.drawImage(prinyat , 1440, 725, null);
-                g.drawImage(tochka , 1480, t, null);
+        if (enter_clicked) {
+            if (big_stars != null) {
+                g.drawImage(big_stars, stars.getX(), stars.getY(), 8080, 4720, this);
             }
-            if (rech ==4)g.drawImage(nekto1_rech3 , 275, 650, null);
 
-        }
-        else
-        {
-            g.drawImage(fon2, 0, 0, 1920,1080, null);
+
+            if(mainCharacter.getY()+ mainCharacter.getImg().getHeight()>nekto.getY()+nekto.getImg().getHeight()*(1-nekto.getFootRatio())) {
+                g.drawImage(nekto.getImg(), nekto.getX(), nekto.getY(), null);
+                g.drawImage(mainCharacter.getImg(), mainCharacter.getX(), mainCharacter.getY(), null);
+            }
+            else {
+                g.drawImage(mainCharacter.getImg(), mainCharacter.getX(), mainCharacter.getY(), null);
+                g.drawImage(nekto.getImg(), nekto.getX(), nekto.getY(), null);
+            }
+
+            int x =275, y=650;
+            if (k >= 2 && k < 50) dialogBox.draw(g,x,y,600,dialogFont,nameFont, brown,cream,cream);
+
+            drawDialog(g, x, y, "   принять\n   принять");
+
+        } else {
+            g.drawImage(fon2, 0, 0, 1920, 1080, null);
         }
     }
-
-};
-
+}

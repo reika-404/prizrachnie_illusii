@@ -10,28 +10,17 @@ import java.util.List;
 public class Forest extends LocationBase {
     private final int necto_minx = 100;
     private final int necto_miny = 750;
-    private Font dialogFont;//шрифт
-    private DialogBox dialogBox;
 
-    private BufferedImage fon_forest,hina_mae,hina_ushi,hina_migi,hina_hida;
+    private BufferedImage fon_forest;//,hina_mae,hina_ushi,hina_migi,hina_hida;
 
+    private MoveBase nekto,aki,raku,yue,aoba,ryu;
 
-    private MoveBase hina;
-    private MoveBase nekto;
-    private MoveBase aki;
-    private List<TalkableNpc> npcs = new ArrayList<>(); //персонажи, с которыми можно побазарить
     private List<MoveBase> obstacles = new ArrayList<>();
-    private Set<String> flags = new HashSet<>();//хранилище данных в единственном числе
-    private DialogNode currentDialog = null; // есть ли диалог
-    private int selectedChoice = 1;
-
-    private boolean is_in_dialog = false; // индикатор нахождения в диалоге
 
     private BaseLocationFinishListener finishListener;
 
-    public Forest() throws IOException {
-        dialogFont = FontExample.loadCustomFont("/inhren/shrift.ttf", 45f);
-        dialogBox = new DialogBox(35, this::repaint);
+    public Forest(Set<String> flags) throws IOException {
+        super(flags);
 
         fon_forest = ImageIO.read(new File("src\\inhren\\fon_forest_beta.png"));
 
@@ -41,16 +30,24 @@ public class Forest extends LocationBase {
         hina_hida=hina_hida1;
 
 
-        hina = new MoveBase(900, 963 - 30, hina_ushi,0.3);
-        nekto = new MoveBase(necto_minx, necto_miny, nekto_migi,0.3);
-        aki = new MoveBase(1700, 630, aki_mae,0.3);
+        mainCharacter = new MoveBase(900, 963 - 30, hina_ushi,0.3);
+        nekto = new MoveBase(necto_minx, necto_miny, nekto_migi,0.3,nekto_mae,nekto_ushi,nekto_migi,nekto_hida);
+        aki = new MoveBase(1700, 600, aki_mae,0.3,aki_mae,aki_ushi,aki_migi,aki_hida);
+        raku = new MoveBase(1240, 170, raku_mae,0.3);
+        yue = new MoveBase(1250, 750, yue_ushi,0.3);
+        aoba = new MoveBase(1260, 500, aoba_migi,0.3);
+        ryu = new MoveBase(1670, 150,ryu_mae,0.3);
 
        // Добавление препятствий в список
         obstacles.add(nekto);
         obstacles.add(aki);
+        obstacles.add(raku);
+        obstacles.add(yue);
+        obstacles.add(aoba);
+        obstacles.add(ryu);
         //obstacles.add(new MoveBase(1700, 630, aki_mae));
-        npcs.add(new TalkableNpc(aki, 100, buildAkiDialog()));
-        npcs.add(new TalkableNpc(nekto, 100, buildNektoDialog()));
+        npcs.add(new TalkableNpc("Акира", aki, 100, buildAkiDialog(), true));
+        npcs.add(new TalkableNpc("Некто", nekto, 100, buildNektoDialog(),false));
 
         addKeyListener(kl);
     }
@@ -67,17 +64,14 @@ public class Forest extends LocationBase {
                     case KeyEvent.VK_UP    -> handleMove(hina_ushi, 0, -SPEED);
                     case KeyEvent.VK_DOWN  -> handleMove(hina_mae, 0, SPEED);
                     case KeyEvent.VK_SPACE -> startDialog();
-                    case KeyEvent.VK_L -> { System.out.println(hina.getX() + " " + hina.getY() + " хиня лох");
+                    case KeyEvent.VK_L -> { System.out.println(mainCharacter.getX() + " " + mainCharacter.getY() + " хиня лох");
                         nekto.setX(500);
                         nekto.setImg(nekto_hida); }
                 }
-                repaint();
+               // repaint();
             }
             else {//диалог
-                if (currentDialog.has_choice) { // Если сейчас окно с выбором
-                    if (code == KeyEvent.VK_UP)   selectedChoice = 1;
-                    if (code == KeyEvent.VK_DOWN) selectedChoice = 2;
-                }
+                updateChoiceSelection(code);
                 if (code == KeyEvent.VK_ENTER) {//прекращает набор буковок в фразе
                     if (!dialogBox.isFinished()) {
                         dialogBox.skipAnimation();
@@ -97,12 +91,12 @@ public class Forest extends LocationBase {
 
     private void updateHinaSprites() {
         if (flags.contains("хиня с венком")) {
-            BufferedImage cur = hina.getImg();
+            BufferedImage cur = mainCharacter.getImg();
 
-            if (cur == hina_mae) hina.setImg(hina_mae_venok);
-            else if (cur == hina_ushi) hina.setImg(hina_ushi_venok);
-            else if (cur == hina_migi) hina.setImg(hina_migi_venok);
-            else if (cur == hina_hida) hina.setImg(hina_hida_venok);
+            if (cur == hina_mae) mainCharacter.setImg(hina_mae_venok);
+            else if (cur == hina_ushi) mainCharacter.setImg(hina_ushi_venok);
+            else if (cur == hina_migi) mainCharacter.setImg(hina_migi_venok);
+            else if (cur == hina_hida) mainCharacter.setImg(hina_hida_venok);
 
             hina_mae = hina_mae_venok;
             hina_ushi = hina_ushi_venok;
@@ -112,87 +106,16 @@ public class Forest extends LocationBase {
 
     }
 
-    //Диалоги!
 
-    //на данный момент в текущем диалоге уже показан текст и запомнен флаг (это делается по первому входу в диалог)
-    //это переход к следующему диалогу (или к завершению локации)
-    //в новом диалоге сразу показываем текст и запоминаем флаг
-    private void advanceDialog() {
-        // Если эта реплика должна завершить локацию
-        if (currentDialog.finishesLocation) {
-            currentDialog = null;
-            finishLocation();
-            return;
-        }
-        // Переход на следующую картинку
-        if (currentDialog.choice1 != null) {
-            currentDialog = (selectedChoice == 1) ? currentDialog.choice1 : currentDialog.choice2;
-            selectedChoice = 1;
-        } else {
-            currentDialog = currentDialog.next;
-        }
-
-        if (currentDialog != null) {
-            if (currentDialog.flagToAdd != null) {
-                flags.add(currentDialog.flagToAdd);
-            }
-            dialogBox.start("имя npc", currentDialog.text);
-        } else {
-            is_in_dialog = false;
-        }
-    }
-
-    private void startDialog()
-    {
-        for (TalkableNpc npc : npcs) {
-            if (canTalkTo(npc.npc(), npc.max_dist()))
-            {
-                currentDialog = npc.first_dialog();
-                if (currentDialog != null)
-                {
-                    selectedChoice = 1;
-                    is_in_dialog = true;
-                    if (currentDialog.flagToAdd != null) {//ели есть флаг - добавить
-                        flags.add(currentDialog.flagToAdd);
-                    }
-                    dialogBox.start("имя npc", currentDialog.text);
-                }
-                break;
-            }
-        }
-    }
-
-    private boolean canTalkTo(MoveBase npc, int maxDist) {
-        int hx = hina.getX() + hina.getImg().getWidth() / 2;
-        //int hy = hina.getY() + hina.getImg().getHeight();
-        int hy = hina.getY() + hina.getImg().getHeight()*(int)(1-hina.getFootRatio()/2);
-
-        int nx = npc.getX() + npc.getImg().getWidth() / 2;
-        //int ny = npc.getY() + npc.getImg().getHeight();
-        int ny = npc.getY() + npc.getImg().getHeight()*(int)(1-npc.getFootRatio()/2);
-
-        int dx = nx - hx;
-        int dy = ny - hy;
-
-        if (dx * dx + dy * dy > maxDist * maxDist) {
-            return false;
-        }
-
-        BufferedImage imj = hina.getImg();
-        if (imj == hina_migi && dx > 0 && Math.abs(dx) >= Math.abs(dy)) return true;
-        if (imj == hina_hida && dx < 0 && Math.abs(dx) >= Math.abs(dy)) return true;
-        if (imj == hina_mae  && dy > 0 && Math.abs(dy) >= Math.abs(dx)) return true;
-        if (imj == hina_ushi && dy < 0 && Math.abs(dy) >= Math.abs(dx)) return true;
-
-        return false;
-    }
 
 
     private DialogNode buildAkiDialog() {
-
+      //  if (flags.contains("talked_aki")) {
+      //      return new DialogNode(dlg_aki_repeat); // Если уже говорили раньше
+      //  }
        DialogNode first = new DialogNode("Приветик, Хиня! Смотри, какой я красивый венок сделала!");
         DialogNode next = new DialogNode("Слушай, а хочешь и тебе сделаю?", true);
-        first.next = next;
+        first.choice1 = next;
         DialogNode next_choice1 = new DialogNode("Вау, как миленько получилось, ты прям настоящее солнышко!");
         DialogNode next_choice2 = new DialogNode("Ну ладно, можешь вернутся, если передумаешь... наверно");
         next.choice1 = next_choice1;
@@ -204,17 +127,36 @@ public class Forest extends LocationBase {
 
     
     private DialogNode buildNektoDialog() {
+        // Вариант 1: Хина УЖЕ поговорила с Аки до этого
+//        if (flags.contains("talked_aki")) {
+//            DialogNode special = new DialogNode(dlg_nekto_after_aki);
+//            special.finishesLocation = true; // После этой реплики переход на следующую локацию
+//            return special;
+//        }
 
-        DialogNode first = new DialogNode("nekto2_rech1  хиня лох лох лох лохлох лох лх лох лох л хл хлолх лох!");
-        DialogNode next = new DialogNode("nekto2_rech2", true);
-        first.next = next;
+        DialogNode first = new DialogNode("Странное дело: на том берегу твои друзья, а ты  почему-то за меня цепляешься...");
+        DialogNode next = new DialogNode("Ты хочешь покинуть это место?", true);
+        first.choice1 = next;
         next.flagToAdd = "talked_nekto";
+        next.finishesLocationChoice1 = true;
+        return first;
+    }
+
+    private DialogNode buildRakuDialog() {
+        //  if (flags.contains("talked_aki")) {
+        //      return new DialogNode(dlg_aki_repeat); // Если уже говорили раньше
+        //  }
+        DialogNode first = new DialogNode(" О, Хината... Спасибо тебе за рис и вкусняшки! Можешь попросить остальных поторопиться с оставшимися ингридиентами.");
+        DialogNode end2 = new DialogNode("Еще раз спасибо. Теперь за то, что принес все остальное. Что бы я без тебя делал.");
+        DialogNode chto = new DialogNode("Эм... мне еще нужн(а/ы) *название*");
+        DialogNode end = new DialogNode( "О, Хината... Спасибо за ингредиенты для ужина!");
+
         return first;
     }
 
 
     private void handleMove(BufferedImage newImg, int dx, int dy) {
-        BufferedImage nowImg = hina.getImg();
+        BufferedImage nowImg = mainCharacter.getImg();
 
         //если поворотик
         if (nowImg != newImg) {
@@ -223,37 +165,37 @@ public class Forest extends LocationBase {
 
             // смещение хини при смене прямого и бокового из-за разницы в ширине
             if (isSide && !wasSide) {
-                hina.setX(hina.getX() + 2);
+                mainCharacter.setX(mainCharacter.getX() + 2);
             } else if (!isSide && wasSide) {
-                hina.setX(hina.getX() - 2);
+                mainCharacter.setX(mainCharacter.getX() - 2);
             }
 
-            hina.setImg(newImg);
+            mainCharacter.setImg(newImg);
 
             // Выталкивание персонажа, если при повороте зона его ног задела препятствие
 
             Point safePos = Norm_locate.resolveAllCollisions(
-                    newImg, hina.getX(), hina.getY(), hina.getFootRatio(), obstacles, dx, dy
+                    newImg, mainCharacter.getX(), mainCharacter.getY(), mainCharacter.getFootRatio(), obstacles, dx, dy
             );
-            hina.setX(safePos.x);
-            hina.setY(safePos.y);
+            mainCharacter.setX(safePos.x);
+            mainCharacter.setY(safePos.y);
             return;
         }
 
         // следующие координаты, если все ок
-        int nextX = hina.getX() + dx;
-        int nextY = hina.getY() + dy;
+        int nextX = mainCharacter.getX() + dx;
+        int nextY = mainCharacter.getY() + dy;
 
         boolean inBounds = nextX > 8 && (nextX + newImg.getWidth() < 1920) &&
                 nextY > 0 && (nextY + newImg.getHeight() < 1050);// проверка, не выходит ли персонажик за пределы карты
 
-        if (inBounds && !Norm_locate.checkAnyCollision(newImg, nextX, nextY, hina.getFootRatio(), obstacles)) {//если не выходит за карту и не сталкивается с кем-то
-            hina.move(dx, dy);
+        if (inBounds && !Norm_locate.checkAnyCollision(newImg, nextX, nextY, mainCharacter.getFootRatio(), obstacles)) {//если не выходит за карту и не сталкивается с кем-то
+            mainCharacter.move(dx, dy);
         }
     }
 
-
-    private void finishLocation() {
+    @Override
+    protected void finishLocation() {
         if (finishListener != null) {
             finishListener.onLocationFinished(getLocationId());
         }
@@ -276,7 +218,7 @@ public class Forest extends LocationBase {
         g.drawImage(fon_forest, 0, 0, null);
 
         List<MoveBase> renderList = new ArrayList<>(obstacles);// новый лист, чтобы добавить туда хину для отрисовки
-        renderList.add(hina);//+хина
+        renderList.add(mainCharacter);//+хина
 
         // 2. Сортировка по координате ног
         renderList.sort((a, b) -> {//если возвращает <0, то индекс a < индекса b, если >0, то индекс a >b, если =0, то как и было
@@ -291,17 +233,6 @@ public class Forest extends LocationBase {
         }
          int x =275, y=650;
 
-        if (currentDialog != null) {
-
-          dialogBox.draw(g,  x, y, 600,
-                  dialogFont,dialogFont, dark_brown, cream, cream);
-
-            if (currentDialog.has_choice) {
-                //dialogBox.easydraw(g,"   да\n   нет", x+dialogBox.getWidth()+10,dialogBox.getBoxY(),dialogFont, brown, cream, cream);
-                dialogBox.specialeasydraw(g,"   да\n   нет", dialogFont, dark_brown, cream, cream);
-                int pointY = (selectedChoice == 1) ? dialogBox.getBoxY()+40 : dialogBox.getBoxY()+80;
-                g.drawImage(tochka, x+dialogBox.getWidth()+30, pointY, null); //  X точки
-            }
-        }
+        drawDialog(g, x, y, "   да\n   нет");
     }
 }
